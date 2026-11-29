@@ -1,0 +1,32 @@
+{
+  "name": "baseprospect",
+  "version": "1.0.0",
+  "description": "Logiciel de gestion des prospects",
+  "keywords": [
+    "prospect",
+    "cli",
+    "parser",
+    "vcard"
+  ],
+  "homepage": "https://github.com/cookkydn/Baseprospect-gl02#readme",
+  "bugs": {
+    "url": "https://github.com/cookkydn/Baseprospect-gl02/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cookkydn/Baseprospect-gl02.git"
+  },
+  "license": "CC0-1.0",
+  "author": "Whiterock",
+  "type": "commonjs",
+  "main": "caporalCli.js",
+  "scripts": {
+    "test": "jasmine"
+  },
+  "dependencies": {
+    "@caporal/core": "^2.0.7",
+    "colors": "^1.4.0",
+    "vega": "^6.4.0",
+    "vega-lite": "^6.5.0"
+  }
+}
