@@ -24,7 +24,7 @@ L'application s'éxécute depuis le terminal via `node caporalCli.js <commande>`
 `export`|`[--sortie <fichier.vcf>]`|Exporte les prospects d'un ou plusieurs domaines au format vCard (par défaut `export.vcf`)|
 `import`|`<fichier.vcf>`| Importe et valide le carnet de contact VCard dans BaseProspect|
 `doublons`||Détecte les fiches en double et permet de choisir celle à conserver, puis supprime l'autre|
-`chrono`||Affiche l'historisque des échanges effectués|
+`chrono`||Affiche l'historique des échanges effectués|
 
 
 ## Exemple d'utilisation
