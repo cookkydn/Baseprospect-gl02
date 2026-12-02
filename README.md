@@ -26,6 +26,23 @@ L'application s'éxécute depuis le terminal via `node caporalCli.js <commande>`
 `doublons`||Détecte les fiches en double et permet de choisir celle à conserver, puis supprime l'autre|
 `chrono`||Affiche l'historique des échanges effectués|
 
+## Export et import vCard (`export` / `import`)
+
+### Exporter vers un smartphone (`export` — EF01)
+```bash
+# Export vers le fichier par défaut (export.vcf)
+node caporalCli.js export
+
+# Export vers un fichier personnalisé
+node caporalCli.js export --sortie mes_prospects.vcf
+```
+La commande affiche les 12 domaines d'activité et demande de saisir un ou plusieurs numéros (ou noms) séparés par des virgules (ex. `11, 9`), ou `tous`. Le fichier généré respecte vCard 4.0 (RFC 6350 / 6868) et stocke le domaine dans `CATEGORIES:<nom du domaine>`.
+
+### Importer et vérifier un carnet vCard (`import` — EF02 & EF04)
+```bash
+node caporalCli.js import donnees/exemples_vcard/valide.vcf
+```
+Avant l'import, chaque fiche du fichier `.vcf` est vérifiée ligne par ligne (structure vCard 4.0, domaine parmi les 12 domaines de RegistreTPE, dates `JJ/MM/AA` valides et non futures). Les contacts erronés sont rejetés avec la ligne et la raison de chaque erreur ; les contacts valides non doublons sont ajoutés à BaseProspect et un bilan complet est affiché.
 
 ## Exemple d'utilisation
 ```bash
