@@ -28,5 +28,8 @@
     "colors": "^1.4.0",
     "vega": "^6.4.0",
     "vega-lite": "^6.5.0"
+  },
+  "devDependencies": {
+    "jasmine": "^5.13.0"
   }
 }
