@@ -23,8 +23,8 @@ L'application s’exécute depuis le terminal via `node caporalCli.js <commande>
 `afficher`||Affiche la liste des prospects par domaines d'activités|
 `export`|`[--sortie <fichier.vcf>]`|Exporte les prospects d'un ou plusieurs domaines au format vCard (par défaut `export.vcf`)|
 `import`|`<fichier.vcf>`| Importe et valide le carnet de contact VCard dans BaseProspect|
-`doublons`||Détecte les fiches en double et permet de choisir celle à conserver, puis supprime l'autre|
-`chrono`||Affiche l'historique des échanges effectués|
+`doublons`|`--role responsable`|Détecte les fiches en double et permet de choisir celle à conserver, puis supprime l'autre|
+`chrono`|`[--domaine "..."] [--nom "..."] [--entreprise "..."]`|Affiche l'historique des échanges effectués, du plus récent au plus ancien|
 
 
 ## Exemple d'utilisation
@@ -36,7 +36,18 @@ node caporalCli.js aide
 node caporalCli.js export --sortie contacts.vcf
 
 # Importe un fichier vCard
-node caporalCli.js import carnet.vcf
+node caporalCli import carnet.vcf
+
+# Consulter les prospects par domaine d'activité
+node caporalCli.js afficher
+
+# Détecter et gérer les doublons (réservé au responsable)
+node caporalCli.js doublons --role responsable
+
+# Afficher la chronologie des remarques (avec ou sans filtres)
+node caporalCli.js chrono
+node caporalCli.js chrono --nom Smith
+node caporalCli.js chrono --domaine "Boissons et fontaine à eau"
 ```
 
 ## Consulter l’aide
