@@ -1,0 +1,30 @@
+BEGIN:VCARD
+VERSION:4.0
+FN:Leo Dubois
+N:Dubois;Leo;;;
+ORG:Entreprise Exemple
+TITLE:Commercial
+EMAIL:leo@exemple.fr
+TEL;VALUE=text:0102030407
+CATEGORIES:Cession et transmission entreprise
+NOTE:31/12/35 : Rappel prévu.
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+FN:Sami Robert
+N:Robert;Sami;;;
+ORG:Entreprise Exemple
+TITLE:Commercial
+EMAIL:sami@exemple.fr
+TEL;VALUE=text:0102030406
+CATEGORIES:Domaine inconnu
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+N:Martin;Lina;;;
+ORG:Entreprise Exemple
+TITLE:Commercial
+EMAIL:lina@exemple.fr
+TEL;VALUE=text:0102030405
+CATEGORIES:Boissons et fontaine à eau
+END:VCARD

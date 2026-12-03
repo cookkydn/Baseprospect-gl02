@@ -1,12 +1,10 @@
+const { afficherAide } = require('./aide');
 const cli = require("@caporal/core").default;
 const prog = require("@caporal/core").program;
 cli.version('1.0.0')
     .command("aide", "Affiche l'aide")
     .argument("[commande]", "Nom de la commande")
-    .action(async function (args){
-        const argv = args.commande ? ["help", args.commande] : ["help"];
-        await cli.run(argv);
-    })
+    .action(({ args }) => afficherAide(args.commande))
 
     .command("afficher","Affiche la liste des prospects par domaines d'activités")
     .alias("a")

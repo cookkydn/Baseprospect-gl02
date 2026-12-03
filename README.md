@@ -6,20 +6,20 @@ Il permet de synchroniser et de centraliser les contacts commerciaux pris sur sm
 
 ## Prérequis et installation
 - **Node.js** installé sur la machine
-- **Cloner** le dépot
+- **Cloner** le dépôt
 - **Installer** les dépendances
 ```bash
-git glone https://github.com/cookkydn/Baseprospect-gl02.git
+git clone https://github.com/cookkydn/Baseprospect-gl02.git
 cd Baseprospect-gl02
 npm install
 ```
 
 ## Commandes disponibles
-L'application s'éxécute depuis le terminal via `node caporalCli.js <commande>`
+L'application s’exécute depuis le terminal via `node caporalCli.js <commande>`
 
 |Commande|Options/Arguments|Description|
 |--|--|--|
-`aide`|`[commande]`|Affiche la liste des commandes ou la descritpion de la commande sélectionnée|
+`aide`|`[commande]`|Affiche la liste des commandes ou la description de la commande sélectionnée|
 `afficher`||Affiche la liste des prospects par domaines d'activités|
 `export`|`[--sortie <fichier.vcf>]`|Exporte les prospects d'un ou plusieurs domaines au format vCard (par défaut `export.vcf`)|
 `import`|`<fichier.vcf>`| Importe et valide le carnet de contact VCard dans BaseProspect|
@@ -50,7 +50,13 @@ node caporalCli.js chrono --nom Smith
 node caporalCli.js chrono --domaine "Boissons et fontaine à eau"
 ```
 
-## Equipe GL02 Whiterock
+## Consulter l’aide
+
+Lancez `node caporalCli.js aide`. Tapez le numéro ou le nom d’une commande, puis Entrée. Dans sa fiche, appuyez sur Entrée pour revenir à la liste, ou tapez `q` puis Entrée pour quitter. Pour lire directement une fiche, lancez par exemple `node caporalCli.js aide chrono`.
+
+
+
+## Équipe GL02 Whiterock
 - BAH Alhadji
 - BENSABEUR Mohamed-Hichem
 - NICOLAS Elouann

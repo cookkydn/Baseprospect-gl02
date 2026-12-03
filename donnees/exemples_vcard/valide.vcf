@@ -1,0 +1,20 @@
+BEGIN:VCARD
+VERSION:4.0
+FN:Lina Martin
+N:Martin;Lina;;;
+ORG:Entreprise Exemple
+TITLE:Commercial
+EMAIL:lina@exemple.fr
+TEL;VALUE=text:0102030405
+CATEGORIES:Boissons et fontaine à eau
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+FN:Sami Robert
+N:Robert;Sami;;;
+ORG:Entreprise Exemple
+TITLE:Commercial
+EMAIL:sami@exemple.fr
+TEL;VALUE=text:0102030406
+CATEGORIES:Comptabilité et gestion
+END:VCARD
