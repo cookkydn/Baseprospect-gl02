@@ -6,9 +6,8 @@ const path = require('path');
 /**
  * Liste officielle des 12 domaines d'activité de RegistreTPE
  * (cahier des charges Hadès, Annexe p. 20).
- * Utilise Prospect.js s'il est présent sur la branche, sinon cette liste par défaut.
  */
-let DOMAINES = [
+const DOMAINES = [
   'Nettoyage de locaux',
   'Portiques de sécurité',
   'Sécurité électronique',
@@ -23,15 +22,6 @@ let DOMAINES = [
   'Imprimante Multifonction & Photocopieur'
 ];
 
-let ProspectClasse = null;
-try {
-  const modele = require('./Prospect');
-  if (Array.isArray(modele.DOMAINES)) DOMAINES = modele.DOMAINES;
-  if (typeof modele.Prospect === 'function') ProspectClasse = modele.Prospect;
-} catch (_) {
-  // Prospect.js pas encore fusionné sur main : on utilise un objet simple au même format
-}
-
 // Types de téléphone autorisés par la RFC 6350 et le cahier des charges Hadès (p. 14-15)
 const TYPES_TEL_VALIDES = ['text', 'voice', 'fax', 'cell', 'video', 'pager', 'textphone'];
 
@@ -39,9 +29,6 @@ const TYPES_TEL_VALIDES = ['text', 'voice', 'fax', 'cell', 'video', 'pager', 'te
  * Crée un objet Prospect respectant le format commun de l'équipe.
  */
 function creerProspect(donnees) {
-  if (ProspectClasse) {
-    return new ProspectClasse(donnees);
-  }
   return {
     domaine: donnees.domaine || '',
     nom: donnees.nom || '',
@@ -414,25 +401,23 @@ function verifierVcard(contenuVcf, options = {}) {
   let carteCourante = null;
   let numeroCarte = 0;
 
-  function ajouterErreur(ligne, raison, cibleCarte = carteCourante) {
-    const numCarte = cibleCarte ? cibleCarte.numero : 0;
+  function ajouterErreur(ligne, raison) {
+    const numCarte = carteCourante ? carteCourante.numero : 0;
     erreurs.push({ ligne, carte: numCarte, raison });
-    if (cibleCarte) cibleCarte.aDesErreurs = true;
+    if (carteCourante) carteCourante.aDesErreurs = true;
   }
 
   function finaliserCarte(ligneFin) {
     if (!carteCourante) return;
 
-    if (!carteCourante.aVersionValide) {
-      if (!carteCourante.versionDejaSignalee) {
-        ajouterErreur(
-          carteCourante.ligneDebut,
-          'Propriété VERSION:4.0 manquante juste après BEGIN:VCARD.'
-        );
-      }
+    if (!carteCourante.aVersionValide && !carteCourante.versionDejaSignalee) {
+      ajouterErreur(
+        carteCourante.ligneDebut,
+        'Propriété VERSION:4.0 manquante juste après BEGIN:VCARD.'
+      );
     }
 
-    if (!carteCourante.fn) {
+    if (!carteCourante.fnPresent) {
       ajouterErreur(ligneFin, 'Champ obligatoire FN manquant dans la fiche vCard.');
     }
 
@@ -499,6 +484,7 @@ function verifierVcard(contenuVcf, options = {}) {
         aDesErreurs: false,
         telInvalideSignale: false,
         domainePresent: false,
+        fnPresent: false,
         fn: '',
         nom: '',
         prenom: '',
@@ -566,6 +552,7 @@ function verifierVcard(contenuVcf, options = {}) {
         break;
 
       case 'FN': {
+        carteCourante.fnPresent = true;
         const fnVal = desechapperTexteVcard(prop.valeur.trim());
         if (!fnVal) {
           ajouterErreur(numero, 'La propriété FN ne peut pas être vide.');
@@ -669,66 +656,40 @@ function verifierVcard(contenuVcf, options = {}) {
  * @param {{ dateReference?: Date }} [options]
  * @returns {{ ok: boolean, erreurFichier?: string, valides: object[], erreurs: Array<{ligne: number, carte: number, raison: string}>, totalCartes: number }}
  */
+function erreurFichierResultat(message) {
+  return { ok: false, erreurFichier: message, valides: [], erreurs: [], totalCartes: 0 };
+}
+
 function verifierFichierVcard(cheminFichier, options = {}) {
   if (!cheminFichier || typeof cheminFichier !== 'string') {
-    return {
-      ok: false,
-      erreurFichier: 'Aucun chemin de fichier fourni.',
-      valides: [],
-      erreurs: [],
-      totalCartes: 0
-    };
+    return erreurFichierResultat('Aucun chemin de fichier fourni.');
   }
 
   if (path.extname(cheminFichier).toLowerCase() !== '.vcf') {
-    return {
-      ok: false,
-      erreurFichier: 'Format non pris en charge (.vcf attendu)',
-      valides: [],
-      erreurs: [],
-      totalCartes: 0
-    };
+    return erreurFichierResultat('Format non pris en charge (.vcf attendu)');
   }
 
   let contenu;
   try {
     contenu = fs.readFileSync(cheminFichier, 'utf8');
   } catch (err) {
-    return {
-      ok: false,
-      erreurFichier: `Fichier introuvable ou illisible : ${cheminFichier} (${err.code || err.message})`,
-      valides: [],
-      erreurs: [],
-      totalCartes: 0
-    };
+    return erreurFichierResultat(
+      `Fichier introuvable ou illisible : ${cheminFichier} (${err.code || err.message})`
+    );
   }
 
   if (contenu.trim() === '') {
-    return {
-      ok: false,
-      erreurFichier: `Le fichier « ${cheminFichier} » est vide.`,
-      valides: [],
-      erreurs: [],
-      totalCartes: 0
-    };
+    return erreurFichierResultat(`Le fichier « ${cheminFichier} » est vide.`);
   }
 
-  const resultat = verifierVcard(contenu, options);
   return {
     ok: true,
-    ...resultat
+    ...verifierVcard(contenu, options)
   };
 }
 
 module.exports = {
   DOMAINES,
-  TYPES_TEL_VALIDES,
-  desechapperTexteVcard,
-  decoderParametreRFC6868,
-  validerDateJJMMAA,
-  verifierEmail,
-  verifierTelephone,
-  extraireRemarquesNote,
   verifierVcard,
   verifierFichierVcard
 };

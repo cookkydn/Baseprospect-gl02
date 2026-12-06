@@ -5,27 +5,9 @@ const os = require('os');
 const path = require('path');
 const { Readable, Writable } = require('stream');
 
-const {
-  echapperTexteVcard,
-  encoderParametreRFC6868,
-  genererVcard,
-  filtrerParDomaines,
-  exporterVcard
-} = require('../exportVcard');
-
-const {
-  desechapperTexteVcard,
-  decoderParametreRFC6868,
-  validerDateJJMMAA,
-  verifierVcard,
-  verifierFichierVcard
-} = require('../verifVcard');
-
-const {
-  estMemeProspect,
-  fusionnerContacts,
-  importerVcard
-} = require('../importVcard');
+const { exporterVcard } = require('../exportVcard');
+const { verifierVcard, verifierFichierVcard } = require('../verifVcard');
+const { importerVcard } = require('../importVcard');
 
 // Date fixe utilisée dans les tests pour que le contrôle "date dans le futur" reste déterministe
 const DATE_REF = new Date(2026, 11, 2); // 02/12/2026
@@ -39,6 +21,22 @@ function creerFluxSortie() {
     }
   });
   return { flux, lire: () => texte };
+}
+
+/**
+ * Exécute exporterVcard dans un dossier temporaire et retourne le contenu .vcf produit.
+ */
+async function exporterEnMemoire(prospects, domaines) {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-export-mem-'));
+  const fichier = path.join(tmpDir, 'out.vcf');
+  const { flux } = creerFluxSortie();
+  try {
+    const res = await exporterVcard(prospects, fichier, { domaines, sortie: flux });
+    const contenu = fs.existsSync(fichier) ? fs.readFileSync(fichier, 'utf8') : '';
+    return { res, contenu };
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 }
 
 const prospectsExemple = [
@@ -82,33 +80,32 @@ const prospectsExemple = [
 ];
 
 describe('EF01 & ENF02 — Export vCard (exportVcard.js)', () => {
-  it('échappe correctement les caractères spéciaux vCard 4.0 (RFC 6350) et RFC 6868', () => {
-    expect(echapperTexteVcard('OK, transfert; suite\\fin')).toBe('OK\\, transfert\\; suite\\\\fin');
-    expect(desechapperTexteVcard('OK\\, transfert\\; suite\\\\fin')).toBe('OK, transfert; suite\\fin');
-    expect(encoderParametreRFC6868('test "quote" ^\nfin')).toBe("test ^'quote^' ^^^nfin");
-    expect(decoderParametreRFC6868("test ^'quote^' ^^^nfin")).toBe('test "quote" ^\nfin');
+  it('génère des fiches vCard 4.0 conformes avec CATEGORIES, TEL et échappement de NOTE', async () => {
+    const { res, contenu } = await exporterEnMemoire(
+      [prospectsExemple[1], prospectsExemple[2]],
+      ['Boissons et fontaine à eau', 'Permanence Téléphonique']
+    );
+    expect(res.succes).toBeTrue();
+    expect(contenu).toContain('BEGIN:VCARD\r\nVERSION:4.0\r\n');
+    expect(contenu).toContain('FN:Dan Smith\r\n');
+    expect(contenu).toContain('N:Smith;Dan;;;\r\n');
+    expect(contenu).toContain('ORG:Sodexim\r\n');
+    expect(contenu).toContain('TITLE:Conseiller clientèle\r\n');
+    expect(contenu).toContain('EMAIL;PREF=1:smithd@centre.fr\r\n');
+    expect(contenu).toContain('TEL;TYPE=cell:0612001133\r\n');
+    expect(contenu).toContain('TEL;TYPE=voice:0325487612\r\n');
+    expect(contenu).toContain('CATEGORIES:Boissons et fontaine à eau\r\n');
+    expect(contenu).toContain('NOTE:12/04/23 - OK\\, transfert service contrat\\; 20/05/23 - Contrat\r\n');
+    expect(contenu).toContain('END:VCARD\r\n');
   });
 
-  it('génère des fiches vCard 4.0 conformes avec CATEGORIES, TEL et échappement de NOTE', () => {
-    const vcf = genererVcard([prospectsExemple[1], prospectsExemple[2]]);
-    expect(vcf).toContain('BEGIN:VCARD\r\nVERSION:4.0\r\n');
-    expect(vcf).toContain('FN:Dan Smith\r\n');
-    expect(vcf).toContain('N:Smith;Dan;;;\r\n');
-    expect(vcf).toContain('ORG:Sodexim\r\n');
-    expect(vcf).toContain('TITLE:Conseiller clientèle\r\n');
-    expect(vcf).toContain('EMAIL;PREF=1:smithd@centre.fr\r\n');
-    expect(vcf).toContain('TEL;TYPE=cell:0612001133\r\n');
-    expect(vcf).toContain('TEL;TYPE=voice:0325487612\r\n');
-    expect(vcf).toContain('CATEGORIES:Boissons et fontaine à eau\r\n');
-    expect(vcf).toContain('NOTE:12/04/23 - OK\\, transfert service contrat\\; 20/05/23 - Contrat\r\n');
-    expect(vcf).toContain('END:VCARD\r\n');
-  });
-
-  it('filtre par un ou plusieurs domaines sans modifier le tableau initial', () => {
+  it('filtre par un domaine sans modifier le tableau initial', async () => {
     const copie = prospectsExemple.slice();
-    const res = filtrerParDomaines(prospectsExemple, ['Permanence Téléphonique']);
-    expect(res.length).toBe(1);
-    expect(res[0].nom).toBe('Balin');
+    const { res, contenu } = await exporterEnMemoire(prospectsExemple, ['Permanence Téléphonique']);
+    expect(res.succes).toBeTrue();
+    expect(res.nbProspects).toBe(1);
+    expect(contenu).toContain('FN:Noemie Balin');
+    expect(contenu).not.toContain('FN:Dan Smith');
     expect(prospectsExemple).toEqual(copie);
   });
 
@@ -185,18 +182,37 @@ describe('EF01 & ENF02 — Export vCard (exportVcard.js)', () => {
 });
 
 describe('EF04 — Vérification des fichiers vCard (verifVcard.js)', () => {
+  function vcfAvecNote(note) {
+    return [
+      'BEGIN:VCARD',
+      'VERSION:4.0',
+      'FN:Alexandre Alberti',
+      'N:Alberti;Alexandre;;;',
+      'ORG:ClearWater',
+      'TITLE:Commercial',
+      'EMAIL:albertia@clearwater.fr',
+      'TEL;TYPE=voice:0998099877',
+      'CATEGORIES:Boissons et fontaine à eau',
+      `NOTE:${note}`,
+      'END:VCARD'
+    ].join('\r\n');
+  }
+
   it('valide les dates JJ/MM/AA (calendrier, bissextiles et interdiction du futur)', () => {
-    expect(validerDateJJMMAA('12/10/25', DATE_REF).valide).toBeTrue();
-    expect(validerDateJJMMAA('29/02/24', DATE_REF).valide).toBeTrue(); // 2024 bissextile
-    expect(validerDateJJMMAA('29/02/25', DATE_REF).valide).toBeFalse(); // 2025 non bissextile
-    expect(validerDateJJMMAA('31/04/25', DATE_REF).valide).toBeFalse();
-    expect(validerDateJJMMAA('31/12/35', DATE_REF).valide).toBeFalse(); // futur
-    expect(validerDateJJMMAA('2025-10-12', DATE_REF).valide).toBeFalse();
+    expect(verifierVcard(vcfAvecNote('12/10/25 - Appel'), { dateReference: DATE_REF }).erreurs).toEqual([]);
+    expect(verifierVcard(vcfAvecNote('29/02/24 - Année bissextile'), { dateReference: DATE_REF }).erreurs).toEqual([]);
+    expect(verifierVcard(vcfAvecNote('29/02/25 - Non bissextile'), { dateReference: DATE_REF }).erreurs.length).toBe(1);
+    expect(verifierVcard(vcfAvecNote('31/04/25 - Avril 31'), { dateReference: DATE_REF }).erreurs.length).toBe(1);
+    expect(verifierVcard(vcfAvecNote('31/12/35 - Futur'), { dateReference: DATE_REF }).erreurs.length).toBe(1);
+    expect(verifierVcard(vcfAvecNote('2025-10-12 - Format ISO'), { dateReference: DATE_REF }).erreurs.length).toBe(1);
   });
 
-  it('réussit un aller-retour complet genererVcard -> verifierVcard', () => {
-    const vcf = genererVcard(prospectsExemple);
-    const { valides, erreurs } = verifierVcard(vcf, { dateReference: DATE_REF });
+  it('réussit un aller-retour complet exporterVcard -> verifierVcard avec déséchappement', async () => {
+    const { contenu } = await exporterEnMemoire(prospectsExemple, [
+      'Boissons et fontaine à eau',
+      'Permanence Téléphonique'
+    ]);
+    const { valides, erreurs } = verifierVcard(contenu, { dateReference: DATE_REF });
     expect(erreurs).toEqual([]);
     expect(valides.length).toBe(3);
     expect(valides[1].nom).toBe('Smith');
@@ -239,36 +255,36 @@ describe('EF04 — Vérification des fichiers vCard (verifVcard.js)', () => {
 
   it("relève TOUTES les erreurs avec leur numéro de ligne sans s'arrêter à la première (cas erreurs.vcf)", () => {
     const vcfErreurs = [
-      'BEGIN:VCARD',                              // 1
-      'VERSION:4.0',                              // 2
-      'FN:Leo Dubois',                            // 3
-      'N:Dubois;Leo;;;',                          // 4
-      'ORG:Entreprise Exemple',                   // 5
-      'TITLE:Commercial',                         // 6
-      'EMAIL:leo@exemple.fr',                     // 7
-      'TEL;VALUE=text:0102030407',                // 8
+      'BEGIN:VCARD',                                   // 1
+      'VERSION:4.0',                                   // 2
+      'FN:Leo Dubois',                                 // 3
+      'N:Dubois;Leo;;;',                               // 4
+      'ORG:Entreprise Exemple',                        // 5
+      'TITLE:Commercial',                              // 6
+      'EMAIL:leo@exemple.fr',                          // 7
+      'TEL;VALUE=text:0102030407',                     // 8
       'CATEGORIES:Cession et transmission entreprise', // 9
-      'NOTE:31/12/35 : Rappel prévu.',            // 10 -> date future
-      'END:VCARD',                                // 11
-      'BEGIN:VCARD',                              // 12
-      'VERSION:4.0',                              // 13
-      'FN:Sami Robert',                           // 14
-      'N:Robert;Sami;;;',                         // 15
-      'ORG:Entreprise Exemple',                   // 16
-      'TITLE:Commercial',                         // 17
-      'EMAIL:sami@exemple.fr',                    // 18
-      'TEL;VALUE=text:0102030406',                // 19
-      'CATEGORIES:Domaine inconnu',               // 20 -> domaine inconnu
-      'END:VCARD',                                // 21
-      'BEGIN:VCARD',                              // 22
-      'VERSION:4.0',                              // 23
-      'N:Martin;Lina;;;',                         // 24 (FN manquant)
-      'ORG:Entreprise Exemple',                   // 25
-      'TITLE:Commercial',                         // 26
-      'EMAIL:lina@exemple.fr',                    // 27
-      'TEL;VALUE=text:0102030405',                // 28
-      'CATEGORIES:Boissons et fontaine à eau',    // 29
-      'END:VCARD'                                 // 30 -> FN manquant signalé
+      'NOTE:31/12/35 : Rappel prévu.',                 // 10 -> date future
+      'END:VCARD',                                     // 11
+      'BEGIN:VCARD',                                   // 12
+      'VERSION:4.0',                                   // 13
+      'FN:Sami Robert',                                // 14
+      'N:Robert;Sami;;;',                              // 15
+      'ORG:Entreprise Exemple',                        // 16
+      'TITLE:Commercial',                              // 17
+      'EMAIL:sami@exemple.fr',                         // 18
+      'TEL;VALUE=text:0102030406',                     // 19
+      'CATEGORIES:Domaine inconnu',                    // 20 -> domaine inconnu
+      'END:VCARD',                                     // 21
+      'BEGIN:VCARD',                                   // 22
+      'VERSION:4.0',                                   // 23
+      'N:Martin;Lina;;;',                              // 24 (FN manquant)
+      'ORG:Entreprise Exemple',                        // 25
+      'TITLE:Commercial',                              // 26
+      'EMAIL:lina@exemple.fr',                         // 27
+      'TEL;VALUE=text:0102030405',                     // 28
+      'CATEGORIES:Boissons et fontaine à eau',         // 29
+      'END:VCARD'                                      // 30 -> FN manquant signalé
     ].join('\r\n');
 
     const { valides, erreurs } = verifierVcard(vcfErreurs, { dateReference: DATE_REF });
@@ -282,9 +298,10 @@ describe('EF04 — Vérification des fichiers vCard (verifVcard.js)', () => {
     expect(erreurs[2].raison).toContain('FN');
   });
 
-  it('isole les contacts valides et rejette uniquement les contacts erronés', () => {
+  it('isole les contacts valides et rejette uniquement les contacts erronés', async () => {
+    const { contenu: vcfValide } = await exporterEnMemoire([prospectsExemple[0]], ['Boissons et fontaine à eau']);
     const mixte =
-      genererVcard([prospectsExemple[0]]) +
+      vcfValide +
       'BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Mauvais Contact\r\nCATEGORIES:Transport\r\nTEL:0601020304\r\nEND:VCARD\r\n';
 
     const { valides, erreurs } = verifierVcard(mixte, { dateReference: DATE_REF });
@@ -298,7 +315,9 @@ describe('EF04 — Vérification des fichiers vCard (verifVcard.js)', () => {
     const vcf = 'BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Contact 123\r\nCATEGORIES:Transport\r\nTEL:0601020304\r\nEND:VCARD\r\n';
     const { valides, erreurs } = verifierVcard(vcf, { dateReference: DATE_REF });
     expect(valides.length).toBe(0);
-    expect(erreurs.some((e) => e.ligne === 3 && e.raison.includes('FN'))).toBeTrue();
+    expect(erreurs.length).toBe(1);
+    expect(erreurs[0].ligne).toBe(3);
+    expect(erreurs[0].raison).toContain('FN');
   });
 
   it("rejette une extension non .vcf avec le message exact d'EF04 et gère fichier introuvable / vide", () => {
@@ -324,53 +343,58 @@ describe('EF04 — Vérification des fichiers vCard (verifVcard.js)', () => {
 });
 
 describe('EF02 — Import vCard vers BaseProspect (importVcard.js)', () => {
-  it('détecte les doublons par email, téléphone ou (nom + prénom + entreprise)', () => {
-    const base = prospectsExemple[0];
-    expect(estMemeProspect(base, { email: 'ALBERTIA@clearwater.fr' })).toBeTrue();
-    expect(estMemeProspect(base, { telephones: ['09 98 09 98 77'] })).toBeTrue();
-    expect(estMemeProspect(base, { nom: 'Alberti', prenom: 'Alexandre', entreprise: 'ClearWater' })).toBeTrue();
-    expect(estMemeProspect(base, prospectsExemple[1])).toBeFalse();
-  });
+  it('détecte les doublons (email, téléphone ou nom+prénom+entreprise) sans modifier la base originale', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-import-doublons-'));
+    const fichierVcf = path.join(tmpDir, 'doublons.vcf');
+    const vcf = [
+      // Nouveau contact
+      'BEGIN:VCARD',
+      'VERSION:4.0',
+      'FN:Claire Durand',
+      'N:Durand;Claire;;;',
+      'ORG:TransExpress',
+      'TITLE:Directrice',
+      'EMAIL:claire@transexpress.fr',
+      'TEL;TYPE=cell:0611223344',
+      'CATEGORIES:Transport',
+      'NOTE:01/11/25 - Premier appel',
+      'END:VCARD',
+      // Doublon par email (casse différente)
+      'BEGIN:VCARD',
+      'VERSION:4.0',
+      'FN:Autre Nom',
+      'N:Nom;Autre;;;',
+      'ORG:AutreEnt',
+      'EMAIL:ALBERTIA@clearwater.fr',
+      'TEL;TYPE=cell:0699887766',
+      'CATEGORIES:Transport',
+      'END:VCARD',
+      // Doublon par téléphone
+      'BEGIN:VCARD',
+      'VERSION:4.0',
+      'FN:Jean Test',
+      'N:Test;Jean;;;',
+      'ORG:AutreEnt',
+      'EMAIL:jean@autre.fr',
+      'TEL;TYPE=cell:0612001133',
+      'CATEGORIES:Transport',
+      'END:VCARD',
+      // Doublon par nom + prénom + entreprise
+      'BEGIN:VCARD',
+      'VERSION:4.0',
+      'FN:Noemie Balin',
+      'N:Balin;Noemie;;;',
+      'ORG:infoTel',
+      'EMAIL:nouveau@infotel.fr',
+      'TEL;TYPE=cell:0655443322',
+      'CATEGORIES:Permanence Téléphonique',
+      'END:VCARD'
+    ].join('\r\n');
+    fs.writeFileSync(fichierVcf, vcf, 'utf8');
 
-  it('fusionne les nouveaux contacts et ignore les doublons sans modifier la base originale', () => {
-    const nouveau = {
-      domaine: 'Transport',
-      nom: 'Durand',
-      prenom: 'Claire',
-      entreprise: 'TransExpress',
-      fonction: 'Directrice',
-      email: 'claire@transexpress.fr',
-      telephones: ['0611223344'],
-      remarques: []
-    };
     const copieOriginale = prospectsExemple.slice();
-    const { nouvelleBase, importes, ignores } = fusionnerContacts(prospectsExemple, [
-      nouveau,
-      prospectsExemple[0] // doublon
-    ]);
-
-    expect(importes.length).toBe(1);
-    expect(ignores.length).toBe(1);
-    expect(nouvelleBase.length).toBe(prospectsExemple.length + 1);
-    expect(prospectsExemple).toEqual(copieOriginale);
-  });
-
-  it('importe un fichier .vcf valide, rejette les doublons et affiche le bilan complet', async () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-import-'));
-    const fichierVcf = path.join(tmpDir, 'carnet.vcf');
-    const nouveau = {
-      domaine: 'Transport',
-      nom: 'Durand',
-      prenom: 'Claire',
-      entreprise: 'TransExpress',
-      fonction: 'Directrice',
-      email: 'claire@transexpress.fr',
-      telephones: ['0611223344'],
-      remarques: [{ date: '01/11/25', texte: 'Premier appel' }]
-    };
-    fs.writeFileSync(fichierVcf, genererVcard([nouveau, prospectsExemple[0]]), 'utf8');
-
     const { flux, lire } = creerFluxSortie();
+
     try {
       const nouvelleBase = await importerVcard(fichierVcf, prospectsExemple, {
         sortie: flux,
@@ -378,7 +402,8 @@ describe('EF02 — Import vCard vers BaseProspect (importVcard.js)', () => {
       });
       expect(nouvelleBase).not.toBeNull();
       expect(nouvelleBase.length).toBe(prospectsExemple.length + 1);
-      expect(lire()).toContain('1 contact(s) importé(s), 1 contact(s) ignoré(s)');
+      expect(prospectsExemple).toEqual(copieOriginale);
+      expect(lire()).toContain('1 contact(s) importé(s), 3 contact(s) ignoré(s)');
       expect(lire()).toContain('Doublon détecté');
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });

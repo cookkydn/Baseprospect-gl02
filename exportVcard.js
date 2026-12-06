@@ -21,21 +21,6 @@ function echapperTexteVcard(texte) {
 }
 
 /**
- * Encode une valeur de paramètre vCard selon la RFC 6868 (ENF02) :
- * ^ -> ^^ , retour à la ligne -> ^n , " -> ^'
- *
- * @param {string} valeur
- * @returns {string}
- */
-function encoderParametreRFC6868(valeur) {
-  if (typeof valeur !== 'string') return '';
-  return valeur
-    .replace(/\^/g, '^^')
-    .replace(/\r?\n/g, '^n')
-    .replace(/"/g, "^'");
-}
-
-/**
  * Détermine le type vCard d'un numéro de téléphone (cell pour mobile, voice sinon).
  *
  * @param {string} numero
@@ -163,7 +148,7 @@ function filtrerParDomaines(prospects, domainesChoisis) {
 function analyserChoixDomaines(saisie, listeDomaines) {
   const propre = (saisie || '').trim();
   if (!propre) {
-    return { domaines: [], invalides: ['(aucun domaine saisi)'] };
+    return { domaines: [], invalides: [] };
   }
   if (['q', 'quitter', '0'].includes(propre.toLowerCase())) {
     return { annule: true };
@@ -311,12 +296,5 @@ async function exporterVcard(prospects, cheminSortie = 'export.vcf', options = {
 }
 
 module.exports = {
-  echapperTexteVcard,
-  encoderParametreRFC6868,
-  determinerTypeTelephone,
-  formaterUneVcard,
-  genererVcard,
-  filtrerParDomaines,
-  analyserChoixDomaines,
   exporterVcard
 };

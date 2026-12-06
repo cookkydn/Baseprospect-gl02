@@ -92,9 +92,9 @@ function fusionnerContacts(prospectsExistants, contactsValides) {
  * @param {object} [options]
  * @param {import('stream').Writable} [options.sortie] Flux de sortie (défaut: process.stdout)
  * @param {Date} [options.dateReference] Date de référence pour valider les dates futures
- * @returns {Promise<object[]|null>} Nouvelle base de prospects, ou null si aucun import effectué
+ * @returns {object[]|null} Nouvelle base de prospects, ou null si aucun import effectué
  */
-async function importerVcard(cheminFichier, prospectsExistants = [], options = {}) {
+function importerVcard(cheminFichier, prospectsExistants = [], options = {}) {
   const sortie = options.sortie || process.stdout;
   const ecrire = (msg) => sortie.write(msg + '\n');
 
@@ -148,8 +148,5 @@ async function importerVcard(cheminFichier, prospectsExistants = [], options = {
 }
 
 module.exports = {
-  normaliserTelephone,
-  estMemeProspect,
-  fusionnerContacts,
   importerVcard
 };
