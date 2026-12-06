@@ -53,7 +53,7 @@ node caporalCli.js aide
 node caporalCli.js export --sortie contacts.vcf
 
 # Importe un fichier vCard
-node caporalCli import carnet.vcf
+node caporalCli.js import carnet.vcf
 
 # Consulter les prospects par domaine d'activité
 node caporalCli.js afficher
@@ -65,6 +65,9 @@ node caporalCli.js doublons --role responsable
 node caporalCli.js chrono
 node caporalCli.js chrono --nom Smith
 node caporalCli.js chrono --domaine "Boissons et fontaine à eau"
+
+# Lancer la suite de tests unitaires (Jasmine)
+npm test
 ```
 
 ## Consulter l’aide
